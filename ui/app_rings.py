@@ -9,7 +9,7 @@ import streamlit as st
 
 import config  # loads .env before any connection is created
 
-st.set_page_config(page_title="CineGraph AI", page_icon="🎬", layout="wide")
+st.set_page_config(page_title="CineGraph AI", page_icon="🎬", layout="wide", initial_sidebar_state="expanded")
 
 # Visual styling only
 STYLE = """
@@ -173,6 +173,46 @@ header[data-testid="stHeader"] button, header[data-testid="stHeader"] [data-test
 .t1 { top: 30px; } .t2 { bottom: 30px; }
 [class*="st-key-tip"] button p { white-space: normal; overflow: visible; line-height: 1.35; }
 
+/* Top bar: menu button, then logo on the left */
+.topbar { justify-content: flex-start; padding-left: 68px; box-sizing: border-box; font-size: 1rem; }
+.topbar .logo { width: 32px; height: 32px; border: 0; background: var(--coral); color: white; }
+.topbar .name { white-space: nowrap; }
+.st-key-menu { position: fixed; top: 9px; left: 14px; width: 40px !important; z-index: 999999; }
+.st-key-menu button { width: 40px; min-height: 38px; padding: 0; border-color: var(--line); }
+[data-testid="stSidebarCollapseButton"], [data-testid="stExpandSidebarButton"],
+[data-testid="collapsedControl"], [data-testid="stSidebarHeader"] { display: none !important; }
+
+/* Sidebar: fixed width, opened and closed only by the menu button */
+[data-testid="stSidebar"] { width: 270px !important; min-width: 270px !important; max-width: 270px !important;
+    margin-left: 0 !important; transform: none !important; visibility: visible !important;
+    animation: fade .3s ease; }
+[data-testid="stSidebarUserContent"] { padding: 14px 14px 170px; }
+.label { margin: 1.1rem 0 .3rem; }
+.st-key-new button { border-radius: 8px; white-space: nowrap; }
+
+/* History rows */
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; gap: 2px; align-items: center; }
+[data-testid="stSidebar"] [data-testid="stColumn"] { min-width: 0 !important; }
+[class*="st-key-reel"] button, [class*="st-key-ren"] button, [class*="st-key-del"] button {
+    border-radius: 8px; min-height: 2.3rem; box-shadow: none !important; transform: none !important; }
+[class*="st-key-reel"] button > div { justify-content: flex-start; width: 100%; min-width: 0; }
+[class*="st-key-reel"] button p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+[class*="st-key-reel"] button[kind="primary"] { background: var(--card); border-color: var(--line);
+    border-left: 3px solid var(--coral); color: var(--ink); }
+[class*="st-key-ren"] button, [class*="st-key-del"] button { padding: 0; color: var(--muted); opacity: .65; }
+[class*="st-key-ren"] button:hover, [class*="st-key-del"] button:hover {
+    opacity: 1; color: var(--coral) !important; background: #E3DDD0; }
+
+/* Card and user details pinned to the bottom of the sidebar */
+.side-foot { position: fixed; left: 0; bottom: 34px; width: 270px; box-sizing: border-box; padding: 10px 14px;
+    background: var(--paper); border-right: 1px solid var(--line); }
+.side-foot .note { margin: 0; border-radius: 8px; padding: 9px 12px; }
+.side-foot .profile { margin-top: 10px; padding-top: 10px; }
+
+.stApp .st-key-new button:hover { background: var(--coral) !important; border-color: var(--coral) !important; }
+.stApp .st-key-new button:hover p { color: white; }
+
+@keyframes fade { from { opacity: 0; translate: -30px 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 @keyframes slide { from { opacity: 0; transform: translateX(50px); } }
 @keyframes shine { to { background-position: -250% 0; } }
@@ -223,6 +263,7 @@ def open_conversation(items):
 
 def delete_reel(index):
     removed = reels.pop(index)
+    session.renaming = None
     if removed["messages"] is session.messages:
         open_conversation([])
 
@@ -244,15 +285,20 @@ def ask(text, shown=None):
         messages.append(("assistant", chat(text)))
 
 
+session.setdefault("sidebar_open", True)
+st.button("☰", key="menu", help="Open or close sidebar",
+          on_click=lambda: session.update(sidebar_open=not session.sidebar_open))
+if not session.sidebar_open:
+    st.markdown('<style>[data-testid="stSidebar"] { display: none !important; }</style>', unsafe_allow_html=True)
+
 with st.sidebar:
-    st.markdown('<div class="label">YOUR REELS</div>', unsafe_allow_html=True)
     st.button("＋ New conversation", key="new", on_click=open_conversation, args=([],), use_container_width=True)
     st.markdown('<div class="label">SAVED REELS</div>', unsafe_allow_html=True)
     saved = st.container()  # filled after the current question is handled
 
 TICKER = "<span>The future of movie discovery ✦ Hybrid RAG ✦ Graph RAG ✦ Normal RAG ✦</span>" * 6
 st.markdown(
-    '<div class="topbar"><span class="logo">✦</span>CINEGRAPH <i>AI</i>'
+    '<div class="topbar"><span class="logo">✦</span><span class="name">CINEGRAPH <i>AI</i></span>'
     '<span class="status"><b></b>Graph online</span></div>'
     '<details class="rail" open><summary></summary><div class="panel">Start with a question. Follow the connections.'
     '<div class="film f1">2016<b>Arrival</b>Sci-fi / Drama</div>'
@@ -301,15 +347,17 @@ with saved:
         if session.get("renaming") == index:
             st.text_input("New name", reel["title"], key="new_name", on_change=save_name, args=(reel,))
             continue
-        name, edit, remove = st.columns([5, 1, 1])
-        mark = "● " if reel["messages"] is session.messages else ""
-        name.button(mark + reel["title"][:22], key=f"reel{index}", on_click=open_conversation,
-                    args=(reel["messages"],), use_container_width=True)
-        edit.button("✎", key=f"ren{index}", on_click=rename_reel, args=(index,))
-        remove.button("🗑", key=f"del{index}", on_click=delete_reel, args=(index,))
+        name, edit, remove = st.columns([6, 1, 1])
+        active = reel["messages"] is session.messages
+        name.button(reel["title"], key=f"reel{index}", on_click=open_conversation, args=(reel["messages"],),
+                    type="primary" if active else "tertiary", use_container_width=True)
+        edit.button(":material/edit:", key=f"ren{index}", on_click=rename_reel, args=(index,),
+                    type="tertiary", help="Rename")
+        remove.button(":material/delete:", key=f"del{index}", on_click=delete_reel, args=(index,),
+                      type="tertiary", help="Delete")
     st.markdown(
-        '<div class="note">✨ Hybrid intelligence<small>Graph + semantic search</small></div>'
-        '<div class="profile"><span>G</span><div>Guest<small>Curious viewer</small></div></div>',
+        '<div class="side-foot"><div class="note">✨ Hybrid intelligence<small>Graph + semantic search</small></div>'
+        '<div class="profile"><span>G</span><div>Guest<small>Curious viewer</small></div></div></div>',
         unsafe_allow_html=True,
     )
 
