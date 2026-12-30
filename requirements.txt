@@ -6,3 +6,11 @@ langchain-neo4j
 langchain-google-genai
 python-dotenv
 rich
+langchain-text-splitters
+langchain-groq
+langchain-huggingface
+sentence-transformers
+pinecone
+neo4j
+groq
+streamlit
