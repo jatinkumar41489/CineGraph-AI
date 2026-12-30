@@ -430,11 +430,57 @@ Give me all movies released after 1947
 
 ```text
 cinegraph-ai/
-├── main.py            # Ingestion, retrieval and chat loop
-├── create_index.py    # Creates the Pinecone index
-├── questions.txt      # Sample test questions
-├── requirements.txt
-└── README.md
+│
+├── ui/                              # Streamlit frontend / user interface
+│   └── app_1.py                     # Main chatbot interface
+│
+├── scripts/                         # Manual execution scripts
+│   └── run_ingestion.py             # Runs the data ingestion process
+│
+├── ingestion/                       # Handles movie dataset ingestion
+│   ├── loader.py                    # Loads and coordinates ingestion
+│   ├── vector_ingest.py             # Stores movie plot embeddings in Pinecone
+│   └── graph_ingest.py              # Creates Movie, Person and Genre graph data in Neo4j
+│
+├── rag/                             # Retrieval Augmented Generation components
+│   ├── vector_store.py              # Initializes embedding model and Pinecone connection
+│   ├── retriever.py                 # Retrieves relevant movie plot chunks
+│   └── vector_tool.py               # Provides semantic search functionality
+│
+├── graph_rag/                       # Knowledge graph operations
+│   ├── connection.py                # Connects the application to Neo4j
+│   ├── resolver.py                  # Resolves movie titles and release years
+│   ├── cypher_guard.py              # Validates and controls Cypher queries
+│   └── graph_tool.py                # Retrieves structured movie information from Neo4j
+│
+├── hybrid/                          # Combines graph and vector retrieval
+│   └── movie_tool.py                # Retrieves movie details and plot information
+│
+├── llm/                             # LLM and query processing components
+│   ├── model.py                     # Initializes the Groq LLM
+│   ├── planner.py                   # Decides which tools should handle a query
+│   ├── answer.py                    # Generates the final response using retrieved context
+│   └── rewriter.py                  # Rewrites and improves user queries
+│
+├── chat/                            # Chatbot conversation management
+│   ├── service.py                   # Main chatbot processing and orchestration
+│   ├── memory.py                    # Maintains conversation history and context
+│   └── language.py                  # Detects and handles response language
+│
+├── utils/                           # Reusable helper functions
+│   ├── cache.py                     # Manages response caching
+│   └── formatting.py                # Formats chatbot responses
+│
+├── data/                            # Project dataset
+│   └── wiki_movie_plots_deduped.csv # Movie dataset used for ingestion
+│
+├── .env                             # Stores API keys and database credentials
+├── .ingestion_state.json            # Tracks ingestion progress/state
+├── requirements.txt                 # Lists required Python dependencies
+├── create_index.py                  # Creates the Pinecone vector index
+├── questions.txt                    # Contains sample questions for testing
+├── check_csv.py                     # Checks and validates the CSV dataset
+└── README.md                        # Project documentation and setup instructions
 ```
 
 ## 🔐 Security
