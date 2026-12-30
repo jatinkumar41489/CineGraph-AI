@@ -212,6 +212,35 @@ header[data-testid="stHeader"] button, header[data-testid="stHeader"] [data-test
 .stApp .st-key-new button:hover { background: var(--coral) !important; border-color: var(--coral) !important; }
 .stApp .st-key-new button:hover p { color: white; }
 
+/* Menu button and smooth sidebar slide */
+.menu summary { position: fixed; top: 9px; left: 14px; width: 40px; height: 38px; display: grid; place-items: center;
+    list-style: none; cursor: pointer; border: 1px solid var(--line); background: var(--card); letter-spacing: 0; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:hover { border-color: var(--coral); color: var(--coral); }
+[data-testid="stSidebar"] { animation: none; transform: translateX(0) !important; overflow: hidden;
+    transition: margin-left .4s cubic-bezier(.4,0,.2,1), opacity .4s !important; }
+.stApp:has(.menu[open]) [data-testid="stSidebar"] { margin-left: -270px !important; opacity: 0;
+    visibility: hidden !important; transition: margin-left .4s cubic-bezier(.4,0,.2,1), opacity .4s, visibility 0s .4s !important; }
+.side-foot { bottom: 0; }
+
+/* One history row: name plus three dots */
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] { border-radius: 8px; transition: background .2s; }
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:hover { background: #E3DDD0; }
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has(button[kind="primary"]) {
+    background: var(--card); box-shadow: inset 3px 0 0 var(--coral); }
+[data-testid="stSidebar"] [class*="st-key-reel"] button[kind="primary"] { background: transparent; border-color: transparent; }
+[data-testid="stSidebar"] [data-testid="stPopover"] button { border: 0; background: transparent; box-shadow: none;
+    transform: none; padding: 0; min-height: 2.3rem; width: 100%; color: var(--muted); }
+[data-testid="stSidebar"] [data-testid="stPopover"] button:hover { color: var(--coral); box-shadow: none; transform: none; }
+[data-testid="stPopoverBody"] { min-width: 170px !important; width: 170px !important; }
+
+/* Let clicks pass through the empty part of Streamlit's header to the menu button */
+header[data-testid="stHeader"] * { pointer-events: none; }
+header[data-testid="stHeader"] :is(button, button *, [data-testid="stStatusWidget"] *) { pointer-events: auto; }
+
+[data-testid="stPopoverBody"] .stButton button { opacity: 1; color: var(--ink); }
+[data-testid="stPopoverBody"] .stButton button p { color: var(--ink); }
+
 @keyframes fade { from { opacity: 0; translate: -30px 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
 @keyframes slide { from { opacity: 0; transform: translateX(50px); } }
@@ -285,12 +314,6 @@ def ask(text, shown=None):
         messages.append(("assistant", chat(text)))
 
 
-session.setdefault("sidebar_open", True)
-st.button("☰", key="menu", help="Open or close sidebar",
-          on_click=lambda: session.update(sidebar_open=not session.sidebar_open))
-if not session.sidebar_open:
-    st.markdown('<style>[data-testid="stSidebar"] { display: none !important; }</style>', unsafe_allow_html=True)
-
 with st.sidebar:
     st.button("＋ New conversation", key="new", on_click=open_conversation, args=([],), use_container_width=True)
     st.markdown('<div class="label">SAVED REELS</div>', unsafe_allow_html=True)
@@ -298,7 +321,7 @@ with st.sidebar:
 
 TICKER = "<span>The future of movie discovery ✦ Hybrid RAG ✦ Graph RAG ✦ Normal RAG ✦</span>" * 6
 st.markdown(
-    '<div class="topbar"><span class="logo">✦</span><span class="name">CINEGRAPH <i>AI</i></span>'
+    '<div class="topbar"><details class="menu"><summary title="Open or close sidebar">☰</summary></details><span class="logo">✦</span><span class="name">CINEGRAPH <i>AI</i></span>'
     '<span class="status"><b></b>Graph online</span></div>'
     '<details class="rail" open><summary></summary><div class="panel">Start with a question. Follow the connections.'
     '<div class="film f1">2016<b>Arrival</b>Sci-fi / Drama</div>'
@@ -341,20 +364,19 @@ for role, text in messages:
             st.text(text)
 
 with saved:
-    if not reels:
-        st.markdown('<div class="empty">🎞️ Your saved conversations will appear here.</div>', unsafe_allow_html=True)
     for index, reel in reversed(list(enumerate(reels))):
         if session.get("renaming") == index:
             st.text_input("New name", reel["title"], key="new_name", on_change=save_name, args=(reel,))
             continue
-        name, edit, remove = st.columns([6, 1, 1])
+        name, more = st.columns([6, 1])
         active = reel["messages"] is session.messages
         name.button(reel["title"], key=f"reel{index}", on_click=open_conversation, args=(reel["messages"],),
                     type="primary" if active else "tertiary", use_container_width=True)
-        edit.button(":material/edit:", key=f"ren{index}", on_click=rename_reel, args=(index,),
-                    type="tertiary", help="Rename")
-        remove.button(":material/delete:", key=f"del{index}", on_click=delete_reel, args=(index,),
-                      type="tertiary", help="Delete")
+        with more.popover(":material/more_vert:"):
+            st.button(":material/edit: Rename", key=f"ren{index}", on_click=rename_reel, args=(index,),
+                      use_container_width=True)
+            st.button(":material/delete: Delete", key=f"del{index}", on_click=delete_reel, args=(index,),
+                      use_container_width=True)
     st.markdown(
         '<div class="side-foot"><div class="note">✨ Hybrid intelligence<small>Graph + semantic search</small></div>'
         '<div class="profile"><span>G</span><div>Guest<small>Curious viewer</small></div></div></div>',
